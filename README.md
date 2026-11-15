@@ -1,102 +1,125 @@
 # AI-Powered Code Review Assistant
 
-Automatically reviews every GitHub Pull Request using 3 parallel AI agents (Bug, Security, Performance) and posts inline comments directly to the PR.
+**Author:** Danish M
 
-## Tech Stack
+An automated code-review application that processes GitHub pull-request events and uses specialised AI review components to identify potential bugs, security concerns and performance issues. Findings are presented through pull-request comments and a web dashboard.
 
-| Layer      | Tech                                      |
-|------------|-------------------------------------------|
-| Backend    | Python 3.11 · FastAPI · Uvicorn           |
-| Frontend   | React 18 · Tailwind CSS · Vite            |
-| Primary AI | Google Gemini 2.5 Flash (FREE)            |
-| Fallback AI| Groq llama-3.3-70b-versatile (FREE)       |
-| Database   | SQLite via SQLAlchemy                     |
-| Deployment | Docker + docker-compose                   |
-| Tunnel     | ngrok (free tier)                         |
+## Features
 
-## Quick Start
+- Receive GitHub pull-request webhook events.
+- Run bug, security and performance review agents.
+- Execute review tasks concurrently.
+- Route requests through configured primary and fallback AI providers.
+- Store review results in a database.
+- Display review history and summary statistics in a web interface.
+- Integrate with GitHub through its REST API.
 
-### 1. Get Free API Keys
+AI-generated findings are suggestions and require human verification before changes are merged.
 
-| Service | URL | Free Tier |
-|---------|-----|-----------|
-| Gemini  | https://aistudio.google.com | 1500 req/day |
-| Groq    | https://console.groq.com | 14,400 req/day |
-| GitHub  | Settings → Developer settings → PAT | Free |
+## Architecture
 
-### 2. Configure
+| Component | Responsibility |
+|---|---|
+| FastAPI backend | HTTP endpoints and webhook handling |
+| Review orchestrator | Coordinates specialised review agents |
+| Bug agent | Identifies potential correctness issues |
+| Security agent | Flags possible security weaknesses |
+| Performance agent | Highlights potential efficiency concerns |
+| AI provider services | Communicate with configured model providers |
+| GitHub service | Retrieves pull-request data and posts comments |
+| SQLAlchemy | Database access |
+| React frontend | Review dashboard and result presentation |
+
+## Technology stack
+
+- Python 3.11
+- FastAPI and Uvicorn
+- React 18, Vite and Tailwind CSS
+- SQLAlchemy and SQLite
+- Docker and Docker Compose
+- Configurable Gemini and Groq integrations
+
+## Prerequisites
+
+- Python 3.11
+- Node.js and npm
+- Docker and Docker Compose (optional)
+- A GitHub token with the permissions required by the configured webhook workflow
+- API credentials for at least one supported AI provider
+
+## Local setup
+
+### Backend
 
 ```bash
-cp .env.example .env
-# Edit .env and fill in all 4 API keys
+cd backend
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
-### 3. Run with Docker
+Configure the environment variables described below, then start the API:
 
 ```bash
-docker-compose up --build
+uvicorn main:app --reload --port 8000
 ```
 
-### 4. Expose webhook with ngrok
+### Frontend
 
 ```bash
-ngrok http 8000
-# Copy the https URL, e.g. https://abc123.ngrok.io
+cd frontend
+npm install
+npm run dev
 ```
 
-### 5. Add GitHub Webhook
+The frontend development server uses the port configured by Vite. The current project configuration documents port 5173.
 
-Go to your repo → Settings → Webhooks → Add webhook:
-- **Payload URL**: `https://abc123.ngrok.io/webhook`
-- **Content type**: `application/json`
-- **Secret**: same value as `GITHUB_WEBHOOK_SECRET` in .env
-- **Events**: Pull requests only
+### Docker
 
-### 6. Open the Dashboard
+From the repository root:
 
-Visit http://localhost:5173
-
-Open a Pull Request on your repo — the review will start automatically!
-
-## Project Structure
-
-```
-ai-code-reviewer/
-├── backend/
-│   ├── main.py              # FastAPI app entry point
-│   ├── config.py            # Settings & env validation
-│   ├── database.py          # SQLAlchemy engine & session
-│   ├── models.py            # ORM models + Pydantic schemas
-│   ├── agents/
-│   │   ├── orchestrator.py  # Runs 3 agents in parallel
-│   │   ├── bug_agent.py     # Detects bugs
-│   │   ├── security_agent.py# Detects security issues
-│   │   └── performance_agent.py # Detects perf issues
-│   ├── services/
-│   │   ├── gemini_service.py# Gemini AI calls + retry
-│   │   ├── groq_service.py  # Groq AI calls + retry
-│   │   ├── ai_router.py     # Primary/fallback routing
-│   │   └── github_service.py# GitHub REST API calls
-│   └── routes/
-│       ├── webhook.py       # POST /webhook
-│       └── dashboard.py     # GET /api/reviews, /api/stats
-└── frontend/
-    └── src/
-        ├── App.jsx
-        ├── components/      # Dashboard, cards, filters…
-        └── api/client.js    # Axios API client
+```bash
+docker compose up --build
 ```
 
-## Environment Variables
+## Environment configuration
 
-| Variable | Description |
-|----------|-------------|
-| `GEMINI_API_KEY` | From aistudio.google.com |
-| `GROQ_API_KEY` | From console.groq.com |
-| `GITHUB_TOKEN` | GitHub Personal Access Token (repo scope) |
-| `GITHUB_WEBHOOK_SECRET` | Any random string (must match webhook config) |
-| `DATABASE_URL` | SQLite path (default: `sqlite:///./reviews.db`) |
-| `FRONTEND_URL` | Frontend origin for CORS (default: `http://localhost:5173`) |
-| `PORT` | Backend port (default: `8000`) |
-| `PRIMARY_AI` | `gemini` or `groq` |
-| `FALLBACK_AI` | `groq` or `gemini` |
+Create a local `.env` file from the supplied example file, if present. Configure:
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Credential for the Gemini provider |
+| `GROQ_API_KEY` | Credential for the Groq provider |
+| `GITHUB_TOKEN` | GitHub API access |
+| `GITHUB_WEBHOOK_SECRET` | Verifies incoming webhook requests |
+| `DATABASE_URL` | Database connection string |
+| `FRONTEND_URL` | Allowed frontend origin |
+| `PRIMARY_AI` | Primary provider selection |
+| `FALLBACK_AI` | Fallback provider selection |
+
+Never commit API keys, personal access tokens or webhook secrets.
+
+## GitHub webhook configuration
+
+1. Expose the backend through a trusted HTTPS endpoint.
+2. Register the endpoint ending in `/webhook` in the target repository's webhook settings.
+3. Select JSON as the payload content type.
+4. Configure the same secret in GitHub and the backend environment.
+5. Enable the pull-request event required by the application.
+6. Open a test pull request and inspect the webhook delivery and review logs.
+
+## Limitations and security
+
+- AI findings can be incomplete, incorrect or overly broad.
+- Review comments should be validated by a developer.
+- Restrict webhook access and validate signatures before deployment.
+- Apply least-privilege permissions to GitHub tokens.
+- Configure CORS and database access for the deployment environment.
+- Do not submit private source code to an AI provider unless the repository owner has approved that data flow.
+
+## Author
+
+Danish M
